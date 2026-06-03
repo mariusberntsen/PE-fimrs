@@ -1,0 +1,209 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Private Equity Firms in Norway</title>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { height: 100%; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif; }
+  body {
+    display: grid;
+    grid-template-columns: 340px 1fr;
+    grid-template-rows: auto 1fr;
+    height: 100vh;
+    background: #0f1419;
+    color: #e6e9ee;
+  }
+  header {
+    grid-column: 1 / -1;
+    padding: 1rem 1.5rem;
+    background: #14202e;
+    border-bottom: 1px solid #243447;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+  header h1 {
+    font-size: 1.25rem;
+    font-weight: 600;
+    letter-spacing: 0.3px;
+  }
+  header .subtitle {
+    font-size: 0.85rem;
+    color: #8a9bb0;
+  }
+  aside {
+    overflow-y: auto;
+    background: #14202e;
+    border-right: 1px solid #243447;
+    padding: 1rem;
+  }
+  aside h2 {
+    font-size: 0.75rem;
+    text-transform: uppercase;
+    letter-spacing: 1px;
+    color: #8a9bb0;
+    margin-bottom: 0.75rem;
+    padding-left: 0.25rem;
+  }
+  .firm {
+    padding: 0.75rem;
+    margin-bottom: 0.5rem;
+    border-radius: 6px;
+    border: 1px solid #243447;
+    cursor: pointer;
+    transition: background 0.15s, border-color 0.15s;
+  }
+  .firm:hover {
+    background: #1c2c40;
+    border-color: #3b5572;
+  }
+  .firm.active {
+    background: #1f3554;
+    border-color: #4a7ab0;
+  }
+  .firm .name {
+    font-weight: 600;
+    font-size: 0.95rem;
+    margin-bottom: 0.2rem;
+  }
+  .firm .city {
+    font-size: 0.8rem;
+    color: #8a9bb0;
+  }
+  .firm .focus {
+    font-size: 0.75rem;
+    color: #a0b3c8;
+    margin-top: 0.35rem;
+    font-style: italic;
+  }
+  #map {
+    height: 100%;
+    width: 100%;
+    background: #0a0f17;
+  }
+  .leaflet-popup-content-wrapper {
+    background: #1c2c40;
+    color: #e6e9ee;
+    border-radius: 6px;
+  }
+  .leaflet-popup-content {
+    margin: 0.75rem 1rem;
+    font-size: 0.85rem;
+    line-height: 1.5;
+  }
+  .leaflet-popup-content strong { color: #6db3ff; font-size: 0.95rem; }
+  .leaflet-popup-content .meta { color: #8a9bb0; font-size: 0.75rem; margin-top: 0.25rem; }
+  .leaflet-popup-tip { background: #1c2c40; }
+  .leaflet-popup-close-button { color: #8a9bb0 !important; }
+  @media (max-width: 720px) {
+    body { grid-template-columns: 1fr; grid-template-rows: auto 250px 1fr; }
+    aside { border-right: none; border-bottom: 1px solid #243447; }
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <div>
+    <h1>Private Equity Firms in Norway</h1>
+    <div class="subtitle">Selected PE, growth, and venture capital firms by HQ location</div>
+  </div>
+</header>
+
+<aside>
+  <h2>Firms</h2>
+  <div id="firm-list"></div>
+</aside>
+
+<div id="map"></div>
+
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script>
+  const firms = [
+    { name: "FSN Capital", city: "Oslo", lat: 59.9145, lng: 10.7281, focus: "Mid-market buyout, Northern Europe", aum: "~€4bn" },
+    { name: "Norvestor", city: "Oslo", lat: 59.9133, lng: 10.7389, focus: "Nordic mid-market buyout", aum: "~NOK 20bn+" },
+    { name: "Herkules Capital", city: "Oslo", lat: 59.9163, lng: 10.7335, focus: "Norwegian mid-market buyout" },
+    { name: "Verdane", city: "Oslo", lat: 59.9156, lng: 10.7363, focus: "Growth equity, tech & sustainability", aum: "~€8bn" },
+    { name: "Longship", city: "Oslo", lat: 59.9128, lng: 10.7350, focus: "Lower mid-market Norwegian buyout" },
+    { name: "Summa Equity", city: "Oslo", lat: 59.9170, lng: 10.7290, focus: "Thematic, sustainability-focused buyout", aum: "~€5bn" },
+    { name: "Cubera Private Equity", city: "Oslo", lat: 59.9140, lng: 10.7300, focus: "Nordic PE secondaries & fund-of-funds" },
+    { name: "Reiten & Co", city: "Oslo", lat: 59.9152, lng: 10.7320, focus: "Nordic mid-market buyout" },
+    { name: "Credo Partners", city: "Oslo", lat: 59.9148, lng: 10.7355, focus: "Lower mid-market Norwegian buyout" },
+    { name: "Ferd Capital", city: "Oslo (Lysaker)", lat: 59.9108, lng: 10.6353, focus: "Long-term equity, family-owned" },
+    { name: "Altor (Oslo office)", city: "Oslo", lat: 59.9160, lng: 10.7345, focus: "Nordic mid/large-cap buyout" },
+    { name: "EQT (Oslo office)", city: "Oslo", lat: 59.9165, lng: 10.7310, focus: "Global PE & infrastructure" },
+    { name: "Nordic Capital (Oslo)", city: "Oslo", lat: 59.9155, lng: 10.7375, focus: "Nordic large-cap buyout" },
+    { name: "HitecVision", city: "Stavanger", lat: 58.9700, lng: 5.7331, focus: "Energy & offshore PE", aum: "~$8bn" },
+    { name: "Energy Ventures", city: "Stavanger", lat: 58.9690, lng: 5.7300, focus: "Energy tech venture capital" },
+    { name: "Nysnø Klimainvesteringer", city: "Stavanger", lat: 58.9700, lng: 5.7350, focus: "State-owned climate investments" },
+    { name: "Broodstock Capital", city: "Bergen", lat: 60.3913, lng: 5.3221, focus: "Aquaculture-focused PE" },
+    { name: "Argentum", city: "Bergen", lat: 60.3925, lng: 5.3240, focus: "State-backed PE fund-of-funds" },
+    { name: "Sarsia Seed", city: "Bergen", lat: 60.3900, lng: 5.3300, focus: "Life sciences & clean tech VC" },
+    { name: "Investinor", city: "Trondheim", lat: 63.4305, lng: 10.3951, focus: "State-owned growth equity" },
+    { name: "ProVenture Management", city: "Trondheim", lat: 63.4320, lng: 10.4000, focus: "Early-stage tech VC" }
+  ];
+
+  const map = L.map('map', { zoomControl: true }).setView([62.5, 11.5], 5);
+
+  L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png', {
+    attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> &copy; <a href="https://carto.com/attributions">CARTO</a>',
+    subdomains: 'abcd',
+    maxZoom: 19
+  }).addTo(map);
+
+  const icon = L.divIcon({
+    className: 'pe-marker',
+    html: '<div style="width:14px;height:14px;border-radius:50%;background:#6db3ff;border:2px solid #fff;box-shadow:0 0 8px rgba(109,179,255,0.7);"></div>',
+    iconSize: [14, 14],
+    iconAnchor: [7, 7]
+  });
+
+  const markers = {};
+  const cityCounts = {};
+
+  firms.forEach((firm, i) => {
+    const key = `${firm.lat.toFixed(3)},${firm.lng.toFixed(3)}`;
+    cityCounts[key] = (cityCounts[key] || 0);
+    const offset = cityCounts[key];
+    cityCounts[key]++;
+
+    const angle = (offset * 60) * (Math.PI / 180);
+    const radius = offset === 0 ? 0 : 0.008 + offset * 0.003;
+    const lat = firm.lat + Math.sin(angle) * radius;
+    const lng = firm.lng + Math.cos(angle) * radius * 2;
+
+    const m = L.marker([lat, lng], { icon }).addTo(map);
+    const popupHtml = `
+      <strong>${firm.name}</strong><br>
+      ${firm.focus}
+      <div class="meta">${firm.city}${firm.aum ? ' &middot; ' + firm.aum : ''}</div>
+    `;
+    m.bindPopup(popupHtml);
+    markers[i] = m;
+  });
+
+  const list = document.getElementById('firm-list');
+  firms.forEach((firm, i) => {
+    const el = document.createElement('div');
+    el.className = 'firm';
+    el.innerHTML = `
+      <div class="name">${firm.name}</div>
+      <div class="city">${firm.city}</div>
+      <div class="focus">${firm.focus}</div>
+    `;
+    el.addEventListener('click', () => {
+      document.querySelectorAll('.firm').forEach(e => e.classList.remove('active'));
+      el.classList.add('active');
+      const m = markers[i];
+      map.setView(m.getLatLng(), 13, { animate: true });
+      m.openPopup();
+    });
+    list.appendChild(el);
+  });
+</script>
+
+</body>
+</html>
